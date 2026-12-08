@@ -1,0 +1,11 @@
+# Firmware PlatformIO
+firmware/.pio/
+firmware/.vscode/
+
+# Python Companion
+companion/.venv/
+companion/.env
+companion/config.json
+**/__pycache__/
+*.pyc
+.pytest_cache/

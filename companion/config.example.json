@@ -1,0 +1,45 @@
+{
+  "serial_port": "auto",
+  "baudrate": 115200,
+  "handy_hotkey": ["ctrl", "alt", "f12"],
+  "volume_step": 2,
+  "ai_model": "deepseek",
+  "deepseek_model": "deepseek-chat",
+  "deepseek_base_url": "https://api.deepseek.com",
+  "claude_model": "claude-sonnet-4-20250514",
+  "trans_dir": "pt-en",
+  "ai_paste": true,
+  "meeting_app": "auto",
+  "agent_target": "antigravity",
+  "audio_outputs": [],
+  "app_urls": {
+    "deepseek": "https://chat.deepseek.com",
+    "claude": "https://claude.ai"
+  },
+  "prompts": [
+    {
+      "label": "Refatorar codigo",
+      "text": "Refatore o codigo a seguir para melhorar clareza, manutencao e performance, mantendo o mesmo comportamento:\n\n"
+    },
+    {
+      "label": "Gerar testes",
+      "text": "Crie testes unitarios abrangentes (incluindo casos de borda) para o codigo abaixo:\n\n"
+    },
+    {
+      "label": "Responder email",
+      "text": "Escreva uma resposta profissional, clara e objetiva em portugues para o e-mail abaixo:\n\n"
+    },
+    {
+      "label": "Revisar PR",
+      "text": "Faca um code review rigoroso apontando bugs, riscos de seguranca e melhorias praticas:\n\n"
+    },
+    {
+      "label": "Corrigir bug",
+      "text": "Analise o erro/codigo abaixo, identifique a causa raiz e proponha a correcao mais limpa:\n\n"
+    },
+    {
+      "label": "Documentar",
+      "text": "Escreva documentacao tecnica clara e concisa (incluindo exemplos de uso) para o codigo abaixo:\n\n"
+    }
+  ]
+}
