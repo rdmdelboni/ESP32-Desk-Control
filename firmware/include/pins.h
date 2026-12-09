@@ -34,10 +34,10 @@ constexpr uint8_t PIN_BTN_4 = 26;
 constexpr uint8_t PIN_BTN_5 = 27;
 constexpr uint8_t PIN_BTN_6 = 14;
 
-// --- LED RGB Catodo Comum (resistores 220 ohm em R, G, B; catodo no GND) ---
-constexpr uint8_t PIN_LED_R = 19;
-constexpr uint8_t PIN_LED_G = 15;
-constexpr uint8_t PIN_LED_B = 2;
+// --- 3 LEDs de Status / VU (Verde, Amarelo, Vermelho com resistores 220 ohm; catodo no GND) ---
+constexpr uint8_t PIN_LED_GREEN  = 15;
+constexpr uint8_t PIN_LED_YELLOW = 2;
+constexpr uint8_t PIN_LED_RED    = 19;
 
 // --- Buzzer Positivo ---
 constexpr uint8_t PIN_BUZZER = 13;
@@ -46,11 +46,11 @@ constexpr uint8_t PIN_BUZZER = 13;
 #define BUZZER_ACTIVE 0
 
 // --- Canais LEDC (usados no Arduino-ESP32 v2.x) ---
-constexpr uint8_t LEDC_CH_BLK    = 0;
-constexpr uint8_t LEDC_CH_LED_R  = 1;
-constexpr uint8_t LEDC_CH_LED_G  = 2;
-constexpr uint8_t LEDC_CH_LED_B  = 3;
-constexpr uint8_t LEDC_CH_BUZZER = 4;
+constexpr uint8_t LEDC_CH_BLK        = 0;
+constexpr uint8_t LEDC_CH_LED_GREEN  = 1;
+constexpr uint8_t LEDC_CH_LED_YELLOW = 2;
+constexpr uint8_t LEDC_CH_LED_RED    = 3;
+constexpr uint8_t LEDC_CH_BUZZER     = 4;
 
 // --- Rotacao dos displays (TFT: 1 ou 3; OLED: 0 normal, 2 = 180 graus) ---
 constexpr uint8_t TFT_ROTATION  = 1;

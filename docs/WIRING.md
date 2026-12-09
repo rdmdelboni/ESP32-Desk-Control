@@ -34,14 +34,14 @@ Guia prático **fio-a-fio** usando exatamente os rótulos impressos na serigrafi
 | :-: | :--- | :-: | :--- | :--- | :--- |
 | 1 | **`3V3`** | — | **Barramento 3.3V comum** | `VCC` do TFT + `VCC` do OLED | — |
 | 2 | **`GND`** | — | **Barramento GND comum** | `GND` do TFT + `GND` do OLED | — |
-| 3 | **`D15`** | `15` | **LED RGB** *(cátodo comum)* | Pino **`G`** *(Verde)* | Em série com resistor **220 Ω** |
-| 4 | **`D2`** | `2` | **LED RGB** *(cátodo comum)* | Pino **`B`** *(Azul)* | Em série com resistor **220 Ω** |
+| 3 | **`D15`** | `15` | **LED Verde** | Ânodo **`+`** *(perna longa)* | Em série com resistor **220 Ω** *(cátodo `-` → `GND`)* |
+| 4 | **`D2`** | `2` | **LED Amarelo** | Ânodo **`+`** *(perna longa)* | Em série com resistor **220 Ω** *(cátodo `-` → `GND`)* |
 | 5 | **`D4`** | `4` | Módulo TFT 2.4" ST7789 | **`BLK`** / `BL` *(Backlight)* | Direto |
 | 6 | **`RX2`** | `16` | Módulo TFT 2.4" ST7789 | **`DC`** / `RS` | Direto |
 | 7 | **`TX2`** | `17` | Módulo TFT 2.4" ST7789 | **`RES`** / `RST` | Direto |
 | 8 | **`D5`** | `5` | Módulo TFT 2.4" ST7789 | **`CS`** | Direto |
 | 9 | **`D18`** | `18` | Módulo TFT 2.4" ST7789 | **`SCL`** / `SCK` *(SPI Clock)* | Direto |
-| 10 | **`D19`** | `19` | **LED RGB** *(cátodo comum)* | Pino **`R`** *(Vermelho)* | Em série com resistor **220 Ω** |
+| 10 | **`D19`** | `19` | **LED Vermelho** | Ânodo **`+`** *(perna longa)* | Em série com resistor **220 Ω** *(cátodo `-` → `GND`)* |
 | 11 | **`D21`** | `21` | **OLED 0.96" I2C** *(SSD1306)* | **`SDA`** | Direto |
 | 12 | **`RX0`** | `3` | *(Reservado USB Serial — não usar)* | — | — |
 | 13 | **`TX0`** | `1` | *(Reservado USB Serial — não usar)* | — | — |
@@ -80,13 +80,12 @@ Guia prático **fio-a-fio** usando exatamente os rótulos impressos na serigrafi
 
 *(Atenção: confira a ordem física impressa na frente do seu OLED antes de plugar — existem versões `GND-VCC-SCL-SDA` e `VCC-GND-SCL-SDA`.)*
 
-### 3. LED RGB Cátodo Comum (4 terminais)
-| Pino do LED RGB | Vai para o ESP32 |
-| :--- | :--- |
-| **`R`** *(Vermelho — perna isolada ao lado da maior)* | **`D19`** *(via resistor 220 Ω)* |
-| **`-`** *(Cátodo comum — perna mais longa)* | **`GND`** |
-| **`G`** *(Verde — ao lado da maior)* | **`D15`** *(via resistor 220 Ω)* |
-| **`B`** *(Azul — ponta oposta ao R)* | **`D2`** *(via resistor 220 Ω)* |
+### 3. 3 LEDs Individuais (Verde, Amarelo e Vermelho)
+| LED | Ânodo (`+`, perna longa) | Cátodo (`-`, perna curta) |
+| :--- | :--- | :--- |
+| **Verde** | **`D15`** *(via resistor 220 Ω)* | **`GND`** |
+| **Amarelo** | **`D2`** *(via resistor 220 Ω)* | **`GND`** |
+| **Vermelho** | **`D19`** *(via resistor 220 Ω)* | **`GND`** |
 
 ### 4. Buzzer Positivo & 6 Botões Táteis Externos
 | Componente | Pino / Terminal | Vai para o ESP32 |

@@ -1,13 +1,52 @@
 #include "inputs.h"
 #include "pins.h"
+#include "soc/gpio_reg.h"
 
-// Tabela de transicao de estados para encoder rotativo em quadratura
-static const int8_t ENC_TRANSITION[16] = {
+// Tabela de transicao de estados para encoder rotativo em quadratura (IRAM-safe)
+static const int8_t DRAM_ATTR ENC_TRANSITION[16] = {
      0, -1,  1,  0,
      1,  0,  0, -1,
     -1,  0,  0,  1,
      0,  1, -1,  0
 };
+
+static portMUX_TYPE sEncMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile uint8_t sEncPrevAB = 0x03;
+static volatile int8_t sEncAccum = 0;
+static volatile int16_t sEncSteps = 0;
+static volatile bool sEncSwLatched = false;
+
+static inline uint8_t IRAM_ATTR readEncoderAB() {
+    uint32_t in1 = REG_READ(GPIO_IN1_REG);
+    uint8_t clk = (in1 >> (PIN_ENC_CLK - 32)) & 0x01U;
+    uint8_t dt  = (in1 >> (PIN_ENC_DT  - 32)) & 0x01U;
+    return static_cast<uint8_t>((clk << 1) | dt);
+}
+
+static void ARDUINO_ISR_ATTR onEncoderEdgeIsr() {
+    uint8_t curAB = readEncoderAB();
+    portENTER_CRITICAL_ISR(&sEncMux);
+    if (curAB != sEncPrevAB) {
+        int8_t step = ENC_TRANSITION[(sEncPrevAB << 2) | curAB];
+        sEncPrevAB = curAB;
+        if (step != 0) {
+            sEncAccum += step;
+            if (curAB == 0x03) {
+                if (sEncAccum >= 2) {
+                    sEncSteps += 1;
+                } else if (sEncAccum <= -2) {
+                    sEncSteps -= 1;
+                }
+                sEncAccum = 0;
+            }
+        }
+    }
+    portEXIT_CRITICAL_ISR(&sEncMux);
+}
+
+static void ARDUINO_ISR_ATTR onEncSwFallIsr() {
+    sEncSwLatched = true;
+}
 
 void InputManager::initBtn(uint8_t idx, uint8_t pin, bool pullup, bool rawEdges) {
     pinMode(pin, pullup ? INPUT_PULLUP : INPUT);
@@ -31,8 +70,31 @@ void InputManager::begin() {
     // Encoder CLK e DT em GPIOs 36 e 39 (input-only)
     pinMode(PIN_ENC_CLK, INPUT);
     pinMode(PIN_ENC_DT, INPUT);
-    encPrevAB_ = (digitalRead(PIN_ENC_CLK) << 1) | digitalRead(PIN_ENC_DT);
-    encAccum_ = 0;
+
+    portENTER_CRITICAL(&sEncMux);
+    sEncPrevAB = readEncoderAB();
+    sEncAccum = 0;
+    sEncSteps = 0;
+    sEncSwLatched = false;
+    portEXIT_CRITICAL(&sEncMux);
+
+    encRest00SinceMs_ = 0;
+    lastSwLatchClickMs_ = 0;
+
+    attachInterrupt(digitalPinToInterrupt(PIN_ENC_CLK), onEncoderEdgeIsr, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(PIN_ENC_DT),  onEncoderEdgeIsr, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(PIN_ENC_SW),  onEncSwFallIsr,   FALLING);
+}
+
+void InputManager::setBtn1RawMode(bool rawEdges) {
+    if (btns_[0].emitRawEdges == rawEdges) return;
+    btns_[0].emitRawEdges = rawEdges;
+    btns_[0].longFired = (btns_[0].stableState == LOW);
+}
+
+bool InputManager::isBtnDown(uint8_t idx) const {
+    if (idx >= 8) return false;
+    return btns_[idx].stableState == LOW;
 }
 
 ButtonEvent InputManager::updateBtn(DebouncedBtn& b, uint32_t now) {
@@ -72,24 +134,38 @@ ButtonEvent InputManager::updateBtn(DebouncedBtn& b, uint32_t now) {
     return BTN_NONE;
 }
 
-int8_t InputManager::pollEncoder() {
-    uint8_t curAB = (digitalRead(PIN_ENC_CLK) << 1) | digitalRead(PIN_ENC_DT);
-    if (curAB != encPrevAB_) {
-        uint8_t index = (encPrevAB_ << 2) | curAB;
-        encAccum_ += ENC_TRANSITION[index];
-        encPrevAB_ = curAB;
+int8_t InputManager::pollEncoder(uint32_t now) {
+    int16_t steps = 0;
+    uint8_t curAB = 0x03;
+    int8_t accum = 0;
+
+    portENTER_CRITICAL(&sEncMux);
+    steps = sEncSteps;
+    sEncSteps = 0;
+    curAB = sEncPrevAB;
+    accum = sEncAccum;
+    portEXIT_CRITICAL(&sEncMux);
+
+    // Suporte a encoders EC11 de meio-ciclo que repousam em AB == 00
+    if (steps == 0 && curAB == 0x00 && (accum >= 2 || accum <= -2)) {
+        if (encRest00SinceMs_ == 0) {
+            encRest00SinceMs_ = now;
+        } else if ((now - encRest00SinceMs_) >= 30) {
+            portENTER_CRITICAL(&sEncMux);
+            if (sEncPrevAB == 0x00 && (sEncAccum >= 2 || sEncAccum <= -2)) {
+                steps = (sEncAccum >= 2) ? 1 : -1;
+                sEncAccum = 0;
+            }
+            portEXIT_CRITICAL(&sEncMux);
+            encRest00SinceMs_ = 0;
+        }
+    } else {
+        encRest00SinceMs_ = 0;
     }
 
-    // EC11 padrao gera 4 transicoes por detent (clique mecanico)
-    if (encAccum_ >= 4) {
-        encAccum_ -= 4;
-        return 1;
-    }
-    if (encAccum_ <= -4) {
-        encAccum_ += 4;
-        return -1;
-    }
-    return 0;
+    if (steps > 25) steps = 25;
+    if (steps < -25) steps = -25;
+    return static_cast<int8_t>(steps);
 }
 
 InputEvents InputManager::poll() {
@@ -101,7 +177,21 @@ InputEvents InputManager::poll() {
     }
     ev.k0    = updateBtn(btns_[6], now);
     ev.encSw = updateBtn(btns_[7], now);
-    ev.encDelta = pollEncoder();
+
+    if (btns_[7].stableState == LOW || ev.encSw != BTN_NONE) {
+        sEncSwLatched = false;
+        if (ev.encSw == BTN_CLICK) {
+            lastSwLatchClickMs_ = now;
+        }
+    } else if (sEncSwLatched && digitalRead(PIN_ENC_SW) == HIGH) {
+        sEncSwLatched = false;
+        if ((now - lastSwLatchClickMs_) >= 120) {
+            ev.encSw = BTN_CLICK;
+            lastSwLatchClickMs_ = now;
+        }
+    }
+
+    ev.encDelta = pollEncoder(now);
 
     return ev;
 }

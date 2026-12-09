@@ -26,7 +26,7 @@ class AppConfig:
     deepseek_base_url: str = "https://api.deepseek.com"
     claude_model: str = "claude-sonnet-4-20250514"
     trans_dir: str = "pt-en"
-    ai_paste: bool = True
+    ai_paste: bool = False
     meeting_app: str = "auto"
     agent_target: str = "antigravity"
     audio_outputs: list[str] = field(default_factory=list)
@@ -69,7 +69,7 @@ class AppConfig:
             deepseek_base_url=str(raw.get("deepseek_base_url", "https://api.deepseek.com")),
             claude_model=str(raw.get("claude_model", "claude-sonnet-4-20250514")),
             trans_dir=str(raw.get("trans_dir", "pt-en")),
-            ai_paste=bool(raw.get("ai_paste", True)),
+            ai_paste=bool(raw.get("ai_paste", False)),
             meeting_app=str(raw.get("meeting_app", "auto")),
             agent_target=str(raw.get("agent_target", "antigravity")),
             audio_outputs=list(raw.get("audio_outputs", [])),

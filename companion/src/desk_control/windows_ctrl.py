@@ -59,6 +59,9 @@ VK_MAP: dict[str, tuple[int, bool]] = {
     "media_next": (0xB0, True),
     "media_previous": (0xB1, True),
     "media_play_pause": (0xB3, True),
+    "volume_mute": (0xAD, True),
+    "volume_down": (0xAE, True),
+    "volume_up": (0xAF, True),
 }
 
 
@@ -146,6 +149,8 @@ class WindowsController:
         self._audio_outputs = audio_outputs or []
         self._audio_idx = 0
         self._current_audio_label = "Padrao"
+        self._last_vol_pct = 50
+        self._last_muted = False
         self._app_urls = app_urls or {
             "deepseek": "https://chat.deepseek.com",
             "claude": "https://claude.ai",
@@ -193,15 +198,19 @@ class WindowsController:
         if self._ptt_held:
             return
         combo = parse_hotkey(hotkey)
-        for vk, ext in combo:
+        for i, (vk, ext) in enumerate(combo):
             self._send_key(vk, ext, key_up=False)
+            if i < len(combo) - 1:
+                time.sleep(0.015)
         self._ptt_held = combo
 
     def handy_ptt_up(self) -> None:
         if not self._ptt_held:
             return
-        for vk, ext in reversed(self._ptt_held):
+        for i, (vk, ext) in enumerate(reversed(self._ptt_held)):
             self._send_key(vk, ext, key_up=True)
+            if i < len(self._ptt_held) - 1:
+                time.sleep(0.01)
         self._ptt_held.clear()
 
     def snip_screen(self) -> None:
@@ -233,8 +242,39 @@ class WindowsController:
     def open_task_view(self) -> None:
         self.send_hotkey(["win", "tab"])
 
+    def get_clipboard_text(self) -> str:
+        try:
+            txt = pyperclip.paste()
+            return txt if isinstance(txt, str) else ""
+        except Exception:
+            return ""
+
     # --- Clipboard / Selecao ---
+    def _is_own_console_foreground(self) -> bool:
+        if not self._is_win:
+            return False
+        try:
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            hwnd = user32.GetForegroundWindow()
+            if not hwnd:
+                return False
+            console_hwnd = kernel32.GetConsoleWindow()
+            if console_hwnd and hwnd == console_hwnd:
+                return True
+            buf = ctypes.create_unicode_buffer(256)
+            if user32.GetWindowTextW(hwnd, buf, 256) > 0:
+                if "esp32 desk control" in buf.value.lower():
+                    return True
+        except Exception:
+            pass
+        return False
+
     def grab_selected_text(self) -> str:
+        # Evita enviar Ctrl+C para o proprio terminal do companion (o que encerraria o app via SIGINT)
+        if self._is_own_console_foreground():
+            return ""
+
         previous = ""
         try:
             previous = pyperclip.paste()
@@ -344,6 +384,8 @@ class WindowsController:
             spk = dev.EndpointVolume if hasattr(dev, "EndpointVolume") else self._get_endpoint_volume(capture=False)
             vol_pct = int(round(spk.GetMasterVolumeLevelScalar() * 100))
             audio_muted = bool(spk.GetMute())
+            self._last_vol_pct = vol_pct
+            self._last_muted = audio_muted
         except Exception as exc:
             logger.debug("Erro lendo volume speakers: %s", exc)
 
@@ -362,7 +404,7 @@ class WindowsController:
 
     def adjust_volume(self, delta_steps: int, step_pct: int = 2) -> tuple[int, bool]:
         if not self._is_win:
-            return 50, False
+            return self._last_vol_pct, self._last_muted
         try:
             spk = self._get_endpoint_volume(capture=False)
             cur = spk.GetMasterVolumeLevelScalar()
@@ -370,22 +412,39 @@ class WindowsController:
             spk.SetMasterVolumeLevelScalar(nxt, None)
             if spk.GetMute() and delta_steps > 0:
                 spk.SetMute(0, None)
-            return int(round(nxt * 100)), bool(spk.GetMute())
+            vol_pct = int(round(nxt * 100))
+            muted = bool(spk.GetMute())
+            self._last_vol_pct = vol_pct
+            self._last_muted = muted
+            return vol_pct, muted
         except Exception as exc:
-            logger.warning("Erro ajustando volume: %s", exc)
-            return 50, False
+            logger.warning("Erro ajustando volume via pycaw, usando fallback tecla media: %s", exc)
+            key = "volume_up" if delta_steps > 0 else "volume_down"
+            repeats = min(10, abs(delta_steps))
+            for _ in range(repeats):
+                self.send_hotkey([key])
+            self._last_vol_pct = max(0, min(100, self._last_vol_pct + delta_steps * step_pct))
+            if delta_steps > 0:
+                self._last_muted = False
+            return self._last_vol_pct, self._last_muted
 
     def toggle_audio_mute(self) -> tuple[int, bool]:
         if not self._is_win:
-            return 50, True
+            return self._last_vol_pct, True
         try:
             spk = self._get_endpoint_volume(capture=False)
             new_mute = 0 if spk.GetMute() else 1
             spk.SetMute(new_mute, None)
-            return int(round(spk.GetMasterVolumeLevelScalar() * 100)), bool(new_mute)
+            vol_pct = int(round(spk.GetMasterVolumeLevelScalar() * 100))
+            muted = bool(new_mute)
+            self._last_vol_pct = vol_pct
+            self._last_muted = muted
+            return vol_pct, muted
         except Exception as exc:
-            logger.warning("Erro alternando mute audio: %s", exc)
-            return 50, False
+            logger.warning("Erro alternando mute audio via pycaw, usando fallback tecla media: %s", exc)
+            self.send_hotkey(["volume_mute"])
+            self._last_muted = not self._last_muted
+            return self._last_vol_pct, self._last_muted
 
     def toggle_mic_mute(self) -> bool:
         if not self._is_win:

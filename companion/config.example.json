@@ -8,7 +8,7 @@
   "deepseek_base_url": "https://api.deepseek.com",
   "claude_model": "claude-sonnet-4-20250514",
   "trans_dir": "pt-en",
-  "ai_paste": true,
+  "ai_paste": false,
   "meeting_app": "auto",
   "agent_target": "antigravity",
   "audio_outputs": [],

@@ -20,6 +20,8 @@ class InputManager {
 public:
     void begin();
     InputEvents poll();
+    void setBtn1RawMode(bool rawEdges);
+    bool isBtnDown(uint8_t idx) const;
 
 private:
     struct DebouncedBtn {
@@ -34,10 +36,10 @@ private:
     };
 
     DebouncedBtn btns_[8]; // 0..5 = BTN1..BTN6, 6 = K0, 7 = ENC_SW
-    uint8_t encPrevAB_ = 0;
-    int8_t encAccum_ = 0;
+    uint32_t encRest00SinceMs_ = 0;
+    uint32_t lastSwLatchClickMs_ = 0;
 
     void initBtn(uint8_t idx, uint8_t pin, bool pullup, bool rawEdges);
     ButtonEvent updateBtn(DebouncedBtn& b, uint32_t now);
-    int8_t pollEncoder();
+    int8_t pollEncoder(uint32_t now);
 };
